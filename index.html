@@ -1147,7 +1147,7 @@ function PeriodBar({ rows, denomRows, color, label, metric }) {
 }
 
 /* ============================ Widget 11: product units table ============================ */
-function ProductUnitsTable({ rows }) {
+function ProductUnitsTable({ rows, emptyText = "No unprocessed-payment orders in range" }) {
   const [topN, setTopN] = useState(10);
   const data = useMemo(() => {
     const m = {};
@@ -1179,12 +1179,12 @@ function ProductUnitsTable({ rows }) {
             {data.map((d, i) => (
               <tr key={i} style={{ borderBottom: `1px solid ${C.soft}` }}>
                 <td style={{ padding: "8px 6px", color: C.sub }}>{i + 1}</td>
-                <td style={{ padding: "8px 6px", color: C.ink, fontWeight: 600, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</td>
+                <td title={d.name} style={{ padding: "8px 6px", color: C.ink, fontWeight: 600, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</td>
                 <td style={{ padding: "8px 6px", color: C.sub, fontFamily: "monospace" }}>{d.code}</td>
                 <td style={{ padding: "8px 6px", textAlign: "right", color: C.ink }}>{fmt(d.units)}</td>
               </tr>
             ))}
-            {data.length === 0 && <tr><td colSpan={4} style={{ padding: 20, textAlign: "center", color: C.sub }}>No unprocessed-payment orders in range</td></tr>}
+            {data.length === 0 && <tr><td colSpan={4} style={{ padding: 20, textAlign: "center", color: C.sub }}>{emptyText}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -2306,10 +2306,11 @@ function Dashboard() {
           <Card title="Payment Not Process by Product"><ProductUnitsTable rows={notProcessedRows} /></Card>
         </div>
 
-        {/* Row 7 — Cancelled after payment (bar) + cancelled reason (donut) */}
-        <div className="grid-autocards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(360px,1fr))", gap: 16, marginBottom: 16, alignItems: "start" }}>
+        {/* Row 7 — Cancelled after payment (bar) + cancelled reason (donut) + cancelled-after-payment SKU (table) */}
+        <div className="grid-3col-mixed" style={{ display: "grid", gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.1fr)", gap: 16, marginBottom: 16, alignItems: "start" }}>
           <Card title="Cancelled Order after Payment"><PeriodBar rows={paidCancelledRows} denomRows={paidRows} color={C.red} label="cancelled after payment" metric={metric} /></Card>
           <Card title="Cancelled Reason"><CancelReasonDonut rows={paidCancelledRows} /></Card>
+          <Card title="Cancelled after Payment by Product"><ProductUnitsTable rows={paidCancelledRows} emptyText="No cancelled-after-payment orders in range" /></Card>
         </div>
 
         {/* Row 8 — Most popular RC (table) + Upsize package (donut) */}
