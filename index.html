@@ -1725,6 +1725,11 @@ function Dashboard() {
   const [op, setOp] = useState("all"); // all | TRUE | DTAC
   const [simType, setSimType] = useState("all"); // all | esim | physical — Postpaid & Prepaid tabs only
   const [pgroup, setPgroup] = useState("all");   // all | travel | tourist | other — Prepaid tab only
+  // Price filter on Total Payment (THB): any | gt (more than) | lt (less than) | between.
+  // Bounds are inclusive; a blank/invalid box means that bound is not applied.
+  const [priceMode, setPriceMode] = useState("any");
+  const [priceA, setPriceA] = useState(""); // "more than" value, or lower bound for Between
+  const [priceB, setPriceB] = useState(""); // "less than" value, or upper bound for Between
 
   // eSIM orders are never shipped (Delivery Type is always "Pickup at shop/ No
   // delivery"), so the default "Normal delivery" filter would hide every one of
@@ -1878,6 +1883,23 @@ function Dashboard() {
     return true;
   };
 
+  // Price range → { lo, hi } (either may be null), or null when no filter is active.
+  // Between with min > max is swapped so the range still makes sense.
+  const priceRange = useMemo(() => {
+    const num = (v) => { const t = String(v).replace(/[,\s฿]/g, ""); if (t === "") return null; const n = Number(t); return isFinite(n) ? n : null; };
+    let lo = null, hi = null;
+    if (priceMode === "gt") lo = num(priceA);
+    else if (priceMode === "lt") hi = num(priceB);
+    else if (priceMode === "between") { lo = num(priceA); hi = num(priceB); if (lo !== null && hi !== null && lo > hi) { const t = lo; lo = hi; hi = t; } }
+    return lo === null && hi === null ? null : { lo, hi };
+  }, [priceMode, priceA, priceB]);
+  const passPrice = (r) => {
+    if (!priceRange) return true;
+    if (priceRange.lo !== null && !(r.p >= priceRange.lo)) return false;
+    if (priceRange.hi !== null && !(r.p <= priceRange.hi)) return false;
+    return true;
+  };
+
   const filtered = useMemo(() => {
     const tabDef = TABS.find((t) => t.id === tab);
     const fromD = from ? new Date(from + "T00:00") : null;
@@ -1898,6 +1920,7 @@ function Dashboard() {
       if (gbrand !== "all" && brandKey(r.br) !== gbrand) return false;
       // product name / product full name
       if (!matchesProductQ(r, qLower)) return false;
+      if (!passPrice(r)) return false;
       // delivery
       if (delivery === "normal" && r.dt !== "Normal Delivery") return false;
       if (delivery === "pickup" && r.dt !== "Pickup at shop/ No delivery") return false;
@@ -1906,7 +1929,7 @@ function Dashboard() {
       if (d) { if (fromD && d < fromD) return false; if (toD && d > toD) return false; }
       return true;
     });
-  }, [rows, tab, op, dataset, result, gbrand, productQ, delivery, from, to, simType, pgroup]);
+  }, [rows, tab, op, dataset, result, gbrand, productQ, delivery, from, to, simType, pgroup, priceRange]);
 
   // Pickup-shop widget: shop names only exist on pickup orders, so this view always
   // uses pickup rows regardless of the global Delivery toggle (otherwise it's empty
@@ -1927,12 +1950,13 @@ function Dashboard() {
       if (result === "successful" && !isSuccessfulWorkflow(r.ows)) return false;
       if (gbrand !== "all" && brandKey(r.br) !== gbrand) return false;
       if (!matchesProductQ(r, qLower)) return false;
+      if (!passPrice(r)) return false;
       if (r.dt !== "Pickup at shop/ No delivery") return false;
       const d = parseDate(r.d);
       if (d) { if (fromD && d < fromD) return false; if (toD && d > toD) return false; }
       return true;
     });
-  }, [rows, tab, op, dataset, result, gbrand, productQ, from, to, simType, pgroup]);
+  }, [rows, tab, op, dataset, result, gbrand, productQ, from, to, simType, pgroup, priceRange]);
 
   // Items 5 & 6 — "Payment not process": orders cancelled AND payment still pending.
   // Applies tab / operator / date filters; ignores dataset & delivery toggles by design.
@@ -1947,13 +1971,14 @@ function Dashboard() {
       if (op !== "all" && r.op !== op) return false;
       if (gbrand !== "all" && brandKey(r.br) !== gbrand) return false;
       if (!matchesProductQ(r, qLower)) return false;
+      if (!passPrice(r)) return false;
       if (r.os !== "Cancelled") return false;
       if (r.ps !== "Pending") return false;
       const d = parseDate(r.d);
       if (d) { if (fromD && d < fromD) return false; if (toD && d > toD) return false; }
       return true;
     });
-  }, [rows, tab, op, gbrand, productQ, from, to, simType, pgroup]);
+  }, [rows, tab, op, gbrand, productQ, from, to, simType, pgroup, priceRange]);
 
   // Shared base population (tab / operator / date filters only) used as denominators
   // and numerators for the cancellation widgets.
@@ -1968,11 +1993,12 @@ function Dashboard() {
       if (op !== "all" && r.op !== op) return false;
       if (gbrand !== "all" && brandKey(r.br) !== gbrand) return false;
       if (!matchesProductQ(r, qLower)) return false;
+      if (!passPrice(r)) return false;
       const d = parseDate(r.d);
       if (d) { if (fromD && d < fromD) return false; if (toD && d > toD) return false; }
       return true;
     });
-  }, [rows, tab, op, gbrand, productQ, from, to, simType, pgroup]);
+  }, [rows, tab, op, gbrand, productQ, from, to, simType, pgroup, priceRange]);
   // Widget 2/3 numerator: cancelled AND paid
   const paidCancelledRows = useMemo(() => baseRows.filter((r) => r.os === "Cancelled" && r.ps === "Paid"), [baseRows]);
   // Widget 2 denominator: all paid orders
@@ -2005,6 +2031,11 @@ function Dashboard() {
   const deliveryLabel = delivery === "normal" ? "Normal delivery" : delivery === "pickup" ? "Pickup / no delivery" : "All delivery types";
   const simLabel = isSimTabId(tab) && simType !== "all" ? (SIM_TYPES.find((x) => x.id === simType) || {}).label : null;
   const pgroupLabel = tab === "prepaid" && pgroup !== "all" ? (PREPAID_GROUPS.find((x) => x.id === pgroup) || {}).label : null;
+  const fmtTHB = (n) => "฿" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const priceLabel = !priceRange ? null
+    : priceRange.lo !== null && priceRange.hi !== null ? `Price ${fmtTHB(priceRange.lo)}–${fmtTHB(priceRange.hi)}`
+    : priceRange.lo !== null ? `Price ≥ ${fmtTHB(priceRange.lo)}`
+    : `Price ≤ ${fmtTHB(priceRange.hi)}`;
   const brandLabel = gbrand !== "all" ? ((brandList.find((b) => b.key === gbrand) || {}).label || gbrand) : null;
 
   // Where the order dates came from, recomputed whenever the dataset changes.
@@ -2062,7 +2093,7 @@ function Dashboard() {
         {!topOpen && (
           <div style={{ fontSize: 12, color: C.sub, lineHeight: 1.7, marginBottom: 10 }}>
             <div>Data between <strong style={{ color: C.ink }}>{fromLabel}</strong> and <strong style={{ color: C.ink }}>{toLabel}</strong> · Measuring by <strong style={{ color: C.ink }}>{metricLabel}</strong></div>
-            <div>{datasetLabel} · {resultLabel} · {deliveryLabel}{brandLabel ? ` · Brand: ${brandLabel}` : ""}{productQ.trim() ? ` · Product: "${productQ.trim()}"` : ""}{tab !== "all" ? ` · Tab: ${TABS.find(t=>t.id===tab).label}` : ""}{simLabel ? ` · ${simLabel}` : ""}{pgroupLabel ? ` · ${pgroupLabel}` : ""}</div>
+            <div>{datasetLabel} · {resultLabel} · {deliveryLabel}{brandLabel ? ` · Brand: ${brandLabel}` : ""}{productQ.trim() ? ` · Product: "${productQ.trim()}"` : ""}{priceLabel ? ` · ${priceLabel}` : ""}{tab !== "all" ? ` · Tab: ${TABS.find(t=>t.id===tab).label}` : ""}{simLabel ? ` · ${simLabel}` : ""}{pgroupLabel ? ` · ${pgroupLabel}` : ""}</div>
           </div>
         )}
 
@@ -2195,6 +2226,31 @@ function Dashboard() {
             </div>
           </ControlGroup>
           <Divider />
+          <ControlGroup label="Price">
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <select value={priceMode} onChange={(e) => setPriceMode(e.target.value)} style={{ ...selStyle, cursor: "pointer", fontWeight: priceRange ? 700 : 400 }}>
+                <option value="any">Any price</option>
+                <option value="gt">More than</option>
+                <option value="lt">Less than</option>
+                <option value="between">Between</option>
+              </select>
+              {(priceMode === "gt" || priceMode === "between") && (
+                <input type="text" inputMode="decimal" value={priceA} onChange={(e) => setPriceA(e.target.value)}
+                  placeholder={priceMode === "between" ? "Min ฿" : "฿"} style={{ ...selStyle, width: 90 }} />
+              )}
+              {priceMode === "between" && <span style={{ color: C.sub, fontSize: 12 }}>and</span>}
+              {(priceMode === "lt" || priceMode === "between") && (
+                <input type="text" inputMode="decimal" value={priceB} onChange={(e) => setPriceB(e.target.value)}
+                  placeholder={priceMode === "between" ? "Max ฿" : "฿"} style={{ ...selStyle, width: 90 }} />
+              )}
+              {priceMode !== "any" && (
+                <button onClick={() => { setPriceMode("any"); setPriceA(""); setPriceB(""); }} title="Clear price filter" style={{
+                  border: "none", background: "none", cursor: "pointer", color: C.sub, fontSize: 14, lineHeight: 1, padding: 2,
+                }}>×</button>
+              )}
+            </div>
+          </ControlGroup>
+          <Divider />
           <ControlGroup label="Delivery">
             <Pill active={delivery === "normal"} onClick={() => setDelivery("normal")}>Normal delivery</Pill>
             <Pill active={delivery === "pickup"} onClick={() => setDelivery("pickup")}>Pickup / no delivery</Pill>
@@ -2320,7 +2376,7 @@ function Dashboard() {
         </div>
 
         <div style={{ textAlign: "center", color: C.sub, fontSize: 11, padding: "8px 0 24px" }}>
-          Showing {fmt(filtered.length)} orders · {tab === "all" ? "All data" : TABS.find(t=>t.id===tab).label} tab · {dataset === "success" ? "Successful payments only" : "All transactions"} · {result === "successful" ? "Successful orders only" : "All order results"}{gbrand !== "all" ? ` · Brand: ${(brandList.find(b=>b.key===gbrand)||{}).label || gbrand}` : ""}{productQ.trim() ? ` · Product: "${productQ.trim()}"` : ""}{simLabel ? ` · ${simLabel}` : ""}{pgroupLabel ? ` · ${pgroupLabel}` : ""}
+          Showing {fmt(filtered.length)} orders · {tab === "all" ? "All data" : TABS.find(t=>t.id===tab).label} tab · {dataset === "success" ? "Successful payments only" : "All transactions"} · {result === "successful" ? "Successful orders only" : "All order results"}{gbrand !== "all" ? ` · Brand: ${(brandList.find(b=>b.key===gbrand)||{}).label || gbrand}` : ""}{productQ.trim() ? ` · Product: "${productQ.trim()}"` : ""}{priceLabel ? ` · ${priceLabel}` : ""}{simLabel ? ` · ${simLabel}` : ""}{pgroupLabel ? ` · ${pgroupLabel}` : ""}
           <div style={{ marginTop: 4, color: dateFmtNote.warn ? C.red : C.sub }}>
             Order dates: {dateFmtNote.text}
           </div>
