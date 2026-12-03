@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VC - Ecommerce Sales & Fulfillment Dashboard</title>
+<title>VC Ecommerce · Order Dashboard</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #F4F6F9; -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; padding: 0; background: #F9F9F9; -webkit-font-smoothing: antialiased; }
   ::selection { background: rgba(0,114,206,.18); }
   * { box-sizing: border-box; }
   #loading, #errbox { font-family: 'Inter','IBM Plex Sans Thai',system-ui, sans-serif; color: #6B7280; padding: 40px 24px; }
@@ -24,6 +24,20 @@
   }
   @media (max-width: 420px) {
     .grid-kpi { grid-template-columns: 1fr !important; }
+  }
+  /* Phone: header scrolls away instead of covering the screen; tighter cards */
+  @media (max-width: 900px) {
+    .vc-sticky { position: static !important; }
+  }
+  @media (max-width: 640px) {
+    .vc-card { padding: 16px !important; border-radius: 16px !important; }
+    .vc-kpi { padding: 14px 16px !important; border-radius: 16px !important; gap: 2px !important; }
+    .vc-kpi-val { font-size: 26px !important; line-height: 32px !important; }
+    .grid-kpi, .grid-2col-mixed, .grid-3col-mixed, .grid-autocards { gap: 12px !important; margin-bottom: 12px !important; }
+    .vc-opsplit { max-width: none !important; }
+  }
+  @media (max-width: 520px) {
+    .grid-ff { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -406,6 +420,7 @@ const tint = (hex, amt) => mixHex(hex, "white", amt);
 const shade = (hex, amt) => mixHex(hex, "black", amt);
 // dir: "v" vertical bars (top strong → bottom soft), "h" horizontal bars/lines, "d" diagonal (pies, rings, dots)
 function gfill(color, dir) {
+  return color; // flat colours (redesign) — gradient defs kept but unused
   if (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color)) return color;
   const hx = color.toUpperCase();
   return GRAD_SET.has(hx) ? `url(#g${dir || "v"}_${hx.slice(1)})` : color;
@@ -415,8 +430,7 @@ function ungrad(c) {
   return m ? "#" + m[1] : c;
 }
 // CSS version for HTML swatches / chips
-const cssGrad = (hex, deg) => (typeof hex === "string" && /^#[0-9a-fA-F]{6}$/.test(hex))
-  ? `linear-gradient(${deg || 160}deg, ${hex} 0%, ${tint(hex, 0.45)} 100%)` : hex;
+const cssGrad = (hex) => hex; // flat swatches (redesign)
 function GradientDefs() {
   return (
     <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}>
@@ -710,16 +724,16 @@ const TABS = [
 ];
 
 /* ============================ Card shell ============================ */
-function Card({ title, right, children, style }) {
+function Card({ title, right, children, style, className }) {
   return (
-    <div className="vc-card" style={{
-      border: "1.5px solid transparent", borderRadius: 16,
+    <div className={"vc-card" + (className ? " " + className : "")} style={{
+      border: "1.5px solid transparent", borderRadius: 20,
       background: `linear-gradient(#fff, #fff) padding-box, ${BRAND_GRAD} border-box`,
-      boxShadow: "0 1px 2px rgba(16,24,40,.04), 0 12px 28px -18px rgba(16,24,40,.22)",
-      padding: "18px 20px", display: "flex", flexDirection: "column", minWidth: 0, ...style,
+      boxShadow: "0 8px 32px -4px rgba(0,0,0,.06), 0 1px 3px rgba(0,0,0,.04)",
+      padding: 20, display: "flex", flexDirection: "column", minWidth: 0, ...style,
     }}>
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", marginBottom: 14, gap: 8 }}>
-        <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 700, color: C.ink, letterSpacing: "-0.01em" }}>{title}</h3>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", marginBottom: 16, gap: 8 }}>
+        <h3 style={{ margin: 0, fontSize: 15, lineHeight: "20px", fontWeight: 600, color: C.ink }}>{title}</h3>
         {right}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
@@ -729,10 +743,10 @@ function Card({ title, right, children, style }) {
 
 function Pill({ active, onClick, children }) {
   return (
-    <button onClick={onClick} style={{
-      border: `1px solid ${active ? C.ink : C.line}`, background: active ? C.ink : "#fff",
-      color: active ? "#fff" : C.sub, borderRadius: 999, padding: "5px 12px", fontSize: 12,
-      fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", transition: "all .15s",
+    <button onClick={onClick} aria-pressed={!!active} style={{
+      height: 28, border: 0, background: active ? "#17181C" : "rgba(0,0,0,.05)",
+      color: active ? "#fff" : C.ink, borderRadius: 999, padding: "0 12px", fontSize: 12, fontFamily: "inherit",
+      fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap", transition: "background .15s, color .15s",
     }}>{children}</button>
   );
 }
@@ -892,8 +906,10 @@ function W_SplitStack({ rows, metric, cats, field }) {
   );
 }
 
-/* ============================ Widget 5: Performance ============================ */
-// Stack order is bottom -> top; colours run deep purple -> light blue (cold tones).
+/* ============================ Widget 5: Trend (stacked by operator / order type / category) ============================
+   Replaces the old Order Total + Performance widgets. One stacked bar per
+   period; stack split chosen by the user. A % chip above each bar shows the
+   change vs the previous bar. The latest bar can be a partial period. */
 const PERF_CATS = [
   { id: "device",      label: "Device",      color: "#4C1D95" },
   { id: "postpaid",    label: "Postpaid",    color: "#7C3AED" },
@@ -901,117 +917,344 @@ const PERF_CATS = [
   { id: "iot",         label: "IOT",         color: "#3B82F6" },
   { id: "accessories", label: "Accessories", color: "#7DD3FC" },
 ];
-function W5Performance({ rows, metric }) {
-  const [period, setPeriod] = useState("WoW");
+const OP_CATS = [
+  { id: "TRUE", label: "True", color: "#E2231A" },
+  { id: "DTAC", label: "dtac", color: "#0072CE" },
+];
+// Order-type groups (from the Order Type column). Shared by the trend chart and the Order Type card.
+const OT_GROUPS = [
+  { id: "post",   label: "Postpaid",           color: "#0072CE" },
+  { id: "p2p",    label: "Prepaid → postpaid", color: "#7C3AED" },
+  { id: "pre",    label: "Prepaid",            color: "#14B8A6" },
+  { id: "bundle", label: "Device bundle",      color: "#F59E0B" },
+  { id: "single", label: "Single product",     color: "#64748B" },
+  { id: "other",  label: "Other",              color: "#CBD5E1" },
+];
+function otGroup(ot) {
+  const t = String(ot || "").trim().toLowerCase();
+  if (t === "sim_only_postpaid" || t === "sim_only_mnp_postpaid") return "post";
+  if (t.startsWith("sim_only_p2p")) return "p2p";
+  if (t === "sim_only_prepaid") return "pre";
+  if (t.startsWith("device_bundle")) return "bundle";
+  if (t === "single_product") return "single";
+  return "other";
+}
+const STACKS = {
+  op:   { label: "Operator",   cats: OP_CATS,   catOf: (r) => (r.op === "TRUE" ? "TRUE" : "DTAC") },
+  type: { label: "Order type", cats: OT_GROUPS, catOf: (r) => otGroup(r.ot) },
+  cat:  { label: "Category",   cats: PERF_CATS, catOf: (r) => classifyRow(r) },
+};
+function periodKey(d, period) {
+  if (period === "DoD") return dayKey(d);
+  if (period === "WoW") { const t = new Date(d); const day = (t.getDay() + 6) % 7; t.setDate(t.getDate() - day); return "W " + dayKey(t).slice(5); }
+  if (period === "MoM") return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+  const q = Math.floor(d.getMonth() / 3) + 1; return `${d.getFullYear()} Q${q}`;
+}
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function periodLabel(k, period) {
+  if (period === "MoM") { const [y, m] = k.split("-"); return `${MON[+m - 1]} ${y.slice(2)}`; }
+  return k;
+}
+function buildTrend(rows, metric, period, stackBy) {
+  const st = STACKS[stackBy];
+  const val = (r) => metric === "orders" ? 1 : metric === "units" ? r.q : r.p;
+  const buckets = {};
+  let maxD = null;
+  rows.forEach((r) => {
+    const d = parseDate(r.d); if (!d) return;
+    if (!maxD || d > maxD) maxD = d;
+    const k = periodKey(d, period);
+    if (!buckets[k]) { buckets[k] = { key: k, name: periodLabel(k, period), value: 0 }; st.cats.forEach((c) => { buckets[k][c.id] = 0; }); }
+    const c = st.catOf(r);
+    const v = val(r);
+    if (buckets[k][c] === undefined) buckets[k][c] = 0;
+    buckets[k][c] += v;
+    buckets[k].value += v;
+  });
+  const arr = Object.values(buckets).sort((a, b) => a.key.localeCompare(b.key));
+  arr.forEach((b, i) => {
+    const prev = i ? arr[i - 1].value : 0;
+    b.pct = i === 0 || prev === 0 ? null : ((b.value - prev) / prev) * 100;
+  });
+  return { bars: arr, maxD };
+}
+function W5Trend({ rows, metric }) {
+  const [period, setPeriod] = useState("MoM");
+  const [stackBy, setStackBy] = useState("op");
   const [hoverKey, setHoverKey] = useState(null);
-  const periods = ["DoD", "WoW", "MoM", "QoQ"];
-  const { bars, change } = useMemo(() => {
-    const val = (r) => metric === "orders" ? 1 : metric === "units" ? r.q : r.p;
-    const buckets = {};
-    const keyOf = (d) => {
-      if (period === "DoD") return dayKey(d);
-      if (period === "WoW") { const t = new Date(d); const day = (t.getDay() + 6) % 7; t.setDate(t.getDate() - day); return "W " + dayKey(t).slice(5); }
-      if (period === "MoM") return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
-      const q = Math.floor(d.getMonth() / 3) + 1; return `${d.getFullYear()} Q${q}`;
-    };
-    rows.forEach((r) => {
-      const d = parseDate(r.d); if (!d) return;
-      const k = keyOf(d);
-      if (!buckets[k]) { buckets[k] = { name: k, value: 0 }; PERF_CATS.forEach((c) => { buckets[k][c.id] = 0; }); }
-      const v = val(r);
-      buckets[k][classifyRow(r)] += v;
-      buckets[k].value += v;
-    });
-    const arr = Object.values(buckets).sort((a, b) => a.name.localeCompare(b.name));
-    // per-bar % diff vs previous bar
-    arr.forEach((b, i) => {
-      if (i === 0) { b.pct = null; }
-      else { const prev = arr[i-1].value; b.pct = prev === 0 ? null : ((b.value - prev) / prev) * 100; }
-    });
-    let ch = null;
-    if (arr.length >= 2) {
-      const cur = arr[arr.length - 1].value, prev = arr[arr.length - 2].value;
-      ch = { abs: cur - prev, pct: prev === 0 ? null : ((cur - prev) / prev) * 100 };
-    }
-    return { bars: arr, change: ch };
-  }, [rows, metric, period]);
-
-  const showLine = period !== "DoD";
-  const pctLabel = (props) => {
+  const cats = STACKS[stackBy].cats;
+  const { bars, maxD } = useMemo(() => buildTrend(rows, metric, period, stackBy), [rows, metric, period, stackBy]);
+  const visible = cats.filter((c) => bars.some((b) => b[c.id] > 0));
+  const narrow = useNarrow();
+  const showChips = bars.length <= (narrow ? 8 : 16);
+  const chip = (props) => {
     const { x, y, index } = props;
     const b = bars[index];
-    if (!b || b.pct === null || b.pct === undefined) return null;
+    if (!showChips || !b || b.pct === null || b.pct === undefined || x == null || y == null) return null;
     const up = b.pct >= 0;
+    const t = (up ? "↑ " : "↓ ") + Math.abs(b.pct).toFixed(1) + "%" + (index === bars.length - 1 ? "*" : "");
+    const w = t.length * 6.4 + 12;
     return (
-      <text x={x} y={y - 10} textAnchor="middle" fontSize={11} fontWeight={700} fill={up ? C.green : C.red}>
-        {up ? "+" : "−"}{Math.abs(b.pct).toFixed(1)}%
-      </text>
+      <g>
+        <rect x={x - w / 2} y={y - 26} width={w} height={18} rx={9} fill={up ? "rgba(22,163,74,.12)" : "rgba(220,38,38,.10)"} />
+        <text x={x} y={y - 13} textAnchor="middle" fontSize={11} fontWeight={600} fill={up ? "#15803D" : "#B91C1C"}>{t}</text>
+      </g>
     );
   };
-
-  // Tooltip shows only the stacked segment under the pointer: its count and share of that bar's total.
-  const perfTip = ({ active, payload, label }) => {
-    if (!active || !payload || !payload.length || !hoverKey) return null;
+  const tip = ({ active, payload, label }) => {
+    if (!active || !payload || !payload.length) return null;
     const row = payload[0].payload;
-    const cat = PERF_CATS.find((c) => c.id === hoverKey);
-    if (!row || !cat) return null;
-    const v = row[cat.id] || 0;
-    const share = row.value ? (v / row.value) * 100 : 0;
+    const list = hoverKey ? cats.filter((c) => c.id === hoverKey) : visible;
     return (
-      <div style={{ ...TIP_STYLE, background: "#fff", padding: "8px 10px" }}>
-        <div style={{ color: C.sub, marginBottom: 4 }}>{label}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, color: C.ink }}>
-          <span style={{ width: 10, height: 10, borderRadius: 3, background: cssGrad(cat.color) }} />{cat.label}
-        </div>
-        <div style={{ marginTop: 2, color: C.ink }}>
-          {METRICS[metric].fmt(v)} <span style={{ color: cat.color === "#7DD3FC" ? "#0284C7" : cat.color, fontWeight: 700 }}>({share.toFixed(1)}%)</span>
-        </div>
-        <div style={{ color: C.sub, marginTop: 2 }}>of {METRICS[metric].fmt(row.value)} total</div>
+      <div style={{ ...TIP_STYLE, background: "#fff", padding: "8px 10px", minWidth: 170 }}>
+        <div style={{ color: C.sub, marginBottom: 4 }}>{label} · {METRICS[metric].fmt(row.value)}</div>
+        {list.map((c) => {
+          const v = row[c.id] || 0;
+          return (
+            <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 6, color: C.ink, padding: "1px 0" }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: c.color }} />
+              <span style={{ flex: 1 }}>{c.label}</span>
+              <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{METRICS[metric].fmt(v)}</span>
+              <span style={{ color: C.sub, width: 44, textAlign: "right" }}>{row.value ? ((v / row.value) * 100).toFixed(1) : "0.0"}%</span>
+            </div>
+          );
+        })}
       </div>
     );
   };
-
+  const asOf = maxD ? maxD.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
   return (
     <div>
-      <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", marginBottom: 8 }}>
-        {periods.map((p) => <Pill key={p} active={period === p} onClick={() => setPeriod(p)}>{p}</Pill>)}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 12, color: C.sub }}>Stack by</span>
+          <Seg value={stackBy} onChange={setStackBy} options={Object.entries(STACKS).map(([id, s]) => ({ id, label: s.label }))} />
+        </div>
+        <Seg value={period} onChange={setPeriod} options={["DoD", "WoW", "MoM", "QoQ"].map((p) => ({ id: p, label: p }))} />
       </div>
-      <ResponsiveContainer width="100%" height={220}>
-        <ComposedChart data={bars} margin={{ top: 24, right: 14, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={C.line} vertical={false} />
-          <XAxis dataKey="name" tick={{ fontSize: 10, fill: C.sub }} axisLine={{ stroke: C.line }} tickLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: C.sub }} axisLine={false} tickLine={false} tickFormatter={(v) => v >= 1000 ? (v/1000) + "k" : v} />
-          <Tooltip content={perfTip} cursor={{ fill: "rgba(99,102,241,0.05)" }} />
-          {PERF_CATS.map((c, i) => (
-            <Bar key={c.id} dataKey={c.id} stackId="perf" fill={gfill(c.color, "v")}
-              radius={i === PERF_CATS.length - 1 ? [5, 5, 0, 0] : [0, 0, 0, 0]}
-              onMouseEnter={() => setHoverKey(c.id)} onMouseLeave={() => setHoverKey(null)} />
-          ))}
-          {showLine && (
-            <Line type="linear" dataKey="value" stroke={gfill(C.grey, "h")} strokeWidth={2} dot={{ r: 3, fill: gfill(C.grey, "d"), stroke: "#fff", strokeWidth: 1 }} activeDot={false} isAnimationActive={false} legendType="none">
-              <LabelList content={pctLabel} />
-            </Line>
-          )}
-        </ComposedChart>
-      </ResponsiveContainer>
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 14px", marginTop: 6 }}>
-        {PERF_CATS.map((c) => (
-          <span key={c.id} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: C.sub }}>
-            <span style={{ width: 10, height: 10, borderRadius: 3, background: cssGrad(c.color) }} />{c.label}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 12, color: C.sub, marginBottom: 4 }}>
+        {visible.map((c) => (
+          <span key={c.id} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span style={{ width: 8, height: 8, borderRadius: 2, background: c.color }} />{c.label}
           </span>
         ))}
       </div>
-      {change && (
-        <div style={{ marginTop: 10, textAlign: "center", fontSize: 13 }}>
-          <span style={{ color: C.sub }}>latest vs previous {period === "DoD" ? "day" : period === "WoW" ? "week" : period === "MoM" ? "month" : "quarter"}: </span>
-          <span style={{ fontWeight: 700, color: change.abs >= 0 ? C.green : C.red }}>
-            {change.abs >= 0 ? "▲ " : "▼ "}{METRICS[metric].fmt(Math.abs(change.abs))}
-            {change.pct !== null && ` (${change.abs >= 0 ? "+" : "−"}${Math.abs(change.pct).toFixed(1)}%)`}
-          </span>
+      <ResponsiveContainer width="100%" height={280}>
+        <ComposedChart data={bars} margin={{ top: 34, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke="rgba(0,0,0,.06)" vertical={false} />
+          <XAxis dataKey="name" tick={{ fontSize: 11, fill: C.sub }} axisLine={{ stroke: "rgba(0,0,0,.08)" }} tickLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: C.sub }} axisLine={false} tickLine={false} width={48}
+            tickFormatter={(v) => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + "M" : v >= 1000 ? Math.round(v / 1000) + "k" : v} />
+          <Tooltip content={tip} cursor={{ fill: "rgba(0,0,0,.03)" }} />
+          {visible.map((c, i) => (
+            <Bar key={c.id} dataKey={c.id} stackId="t" fill={c.color} maxBarSize={56}
+              radius={i === visible.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
+              onMouseEnter={() => setHoverKey(c.id)} onMouseLeave={() => setHoverKey(null)} />
+          ))}
+          <Line dataKey="value" stroke="none" dot={false} activeDot={false} isAnimationActive={false} legendType="none">
+            <LabelList content={chip} />
+          </Line>
+        </ComposedChart>
+      </ResponsiveContainer>
+      <div style={{ fontSize: 11, color: C.sub, marginTop: 6 }}>
+        % = change vs the previous {period === "DoD" ? "day" : period === "WoW" ? "week" : period === "MoM" ? "month" : "quarter"}{showChips ? "" : " (hover a bar to see it — too many bars to label)"} · *latest period runs to {asOf}
+      </div>
+    </div>
+  );
+}
+
+/* ============================ Operator split (donut) ============================ */
+function W_OperatorSplit({ rows, metric }) {
+  const data = useMemo(() => {
+    const val = (r) => metric === "orders" ? 1 : metric === "units" ? r.q : r.p;
+    let t = 0, d = 0;
+    rows.forEach((r) => { if (r.op === "TRUE") t += val(r); else d += val(r); });
+    return [{ id: "TRUE", label: "True", value: t, color: C.true }, { id: "DTAC", label: "dtac", value: d, color: C.dtac }];
+  }, [rows, metric]);
+  const total = data[0].value + data[1].value;
+  const pct = (v) => total ? ((v / total) * 100).toFixed(1) + "%" : "0%";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: 12 }}>
+      <div style={{ position: "relative", flex: 1, minHeight: 230, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <ResponsiveContainer width="100%" height={230}>
+          <PieChart>
+            <Pie data={total ? data : [{ id: "x", value: 1, color: "rgba(0,0,0,.06)" }]} dataKey="value" cx="50%" cy="50%"
+              innerRadius={80} outerRadius={105} paddingAngle={total ? 1 : 0} startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false}>
+              {(total ? data : [{ color: "rgba(0,0,0,.06)" }]).map((d, i) => <Cell key={i} fill={d.color} />)}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+          <span style={{ fontSize: 22, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: C.ink }}>{METRICS[metric].fmt(total)}</span>
+          <span style={{ fontSize: 12, color: C.sub }}>{METRICS[metric].label.toLowerCase()}</span>
         </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 12, borderTop: "1px solid rgba(0,0,0,.06)", fontSize: 14 }}>
+        {data.map((d) => (
+          <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: d.color }} />
+            <span style={{ flex: 1, color: C.ink }}>{d.label}</span>
+            <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{METRICS[metric].fmt(d.value)}</span>
+            <span style={{ color: C.sub, width: 52, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{pct(d.value)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============================ Ranked bar list ============================
+   data: [{ name, value, color? }] sorted desc. Shows top `limit`, rest folded into "Other". */
+function BarList({ data, color = "#0072CE", limit = 8, valueFmt = fmt, empty = "No data" }) {
+  const total = data.reduce((s, d) => s + d.value, 0);
+  let list = data;
+  if (data.length > limit) {
+    const rest = data.slice(limit - 1).reduce((s, d) => s + d.value, 0);
+    list = [...data.slice(0, limit - 1), { name: `Other (${data.length - limit + 1})`, value: rest, color: "#CBD5E1" }];
+  }
+  const max = Math.max(1, ...list.map((d) => d.value));
+  if (!list.length || !total) return <div style={{ padding: 24, textAlign: "center", color: C.sub, fontSize: 13 }}>{empty}</div>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {list.map((d, i) => (
+        <div key={i} title={`${d.name}: ${valueFmt(d.value)} (${((d.value / total) * 100).toFixed(1)}%)`} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
+            <span style={{ color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
+            <span style={{ color: C.sub, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+              <span style={{ color: C.ink, fontWeight: 500 }}>{valueFmt(d.value)}</span> · {((d.value / total) * 100).toFixed(1)}%
+            </span>
+          </div>
+          <div style={{ height: 8, borderRadius: 4, background: "rgba(0,0,0,.04)" }}>
+            <div style={{ height: 8, borderRadius: 4, width: `${(d.value / max) * 100}%`, background: d.color || color, transition: "width .4s cubic-bezier(.22,1,.36,1)" }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+function W_OrderTypeList({ rows, metric }) {
+  const data = useMemo(() => {
+    const val = (r) => metric === "orders" ? 1 : metric === "units" ? r.q : r.p;
+    const m = {}; OT_GROUPS.forEach((g) => { m[g.id] = 0; });
+    rows.forEach((r) => { m[otGroup(r.ot)] += val(r); });
+    return OT_GROUPS.map((g) => ({ name: g.label, value: m[g.id], color: g.color })).filter((d) => d.value > 0).sort((a, b) => b.value - a.value);
+  }, [rows, metric]);
+  return <BarList data={data} valueFmt={METRICS[metric].fmt} />;
+}
+function W_StatusCard({ rows }) {
+  const status = useMemo(() => countBy(rows, "os"), [rows]);
+  const wf = useMemo(() => countBy(rows, "ows"), [rows]);
+  const total = status.reduce((s, d) => s + d.value, 0);
+  const cols = statusColors(status.map((d) => d.name));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div role="img" aria-label={status.map((d) => `${d.name} ${d.value}`).join(", ")} style={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", gap: 2, background: "rgba(0,0,0,.04)" }}>
+        {status.map((d, i) => <div key={i} title={`${d.name}: ${fmt(d.value)}`} style={{ width: `${total ? (d.value / total) * 100 : 0}%`, background: cols[i] }} />)}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 8 }}>
+        {status.map((d, i) => (
+          <div key={i}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: C.sub }}><span style={{ width: 8, height: 8, borderRadius: 2, background: cols[i] }} />{d.name}</div>
+            <div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{fmt(d.value)} <span style={{ fontSize: 12, fontWeight: 400, color: C.sub }}>{total ? ((d.value / total) * 100).toFixed(1) : 0}%</span></div>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: 13, fontWeight: 500, color: C.sub, marginTop: 4 }}>Workflow status</div>
+      <BarList data={wf} color="#0D9488" limit={6} />
+    </div>
+  );
+}
+function W_CancelReasonList({ rows }) {
+  const data = useMemo(() => {
+    const m = {};
+    rows.forEach((r) => { const k = r.cr && r.cr !== "-" ? r.cr : "Unspecified"; m[k] = (m[k] || 0) + 1; });
+    return Object.entries(m).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  }, [rows]);
+  return <BarList data={data} color="#DC2626" limit={8} empty="No cancelled-after-payment orders in range" />;
+}
+
+/* True on phone-width screens; used to thin out crowded chart labels. */
+function useNarrow(px = 640) {
+  const q = () => typeof window !== "undefined" && window.innerWidth < px;
+  const [n, setN] = useState(q);
+  React.useEffect(() => { const f = () => setN(q()); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  return n;
+}
+
+/* ============================ Controls ============================ */
+function Seg({ value, onChange, options }) {
+  return (
+    <div role="group" style={{ display: "inline-flex", gap: 2, padding: 3, borderRadius: 999, background: "rgba(0,0,0,.05)", flexWrap: "wrap" }}>
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={on} style={{
+            height: 28, border: 0, borderRadius: 999, padding: "0 12px", fontSize: 13, fontWeight: 500, cursor: "pointer",
+            fontFamily: "inherit", whiteSpace: "nowrap",
+            background: on ? (o.color || "#fff") : "transparent", color: on ? (o.color ? "#fff" : C.ink) : C.sub,
+            boxShadow: on ? "0 1px 3px rgba(0,0,0,.12)" : "none", transition: "background .15s, color .15s",
+          }}>{o.label}</button>
+        );
+      })}
+    </div>
+  );
+}
+function PillSelect({ label, value, options, onChange }) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o.id === value) || options[0];
+  return (
+    <div style={{ position: "relative" }}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} style={pillBtn}>
+        <span style={{ color: C.sub }}>{label}</span> {cur.label} <span aria-hidden="true" style={{ fontSize: 9, color: C.sub }}>▾</span>
+      </button>
+      {open && (
+        <>
+          <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 19 }} />
+          <div role="listbox" style={menuBox}>
+            {options.map((o) => (
+              <div key={o.id} role="option" aria-selected={o.id === value} onClick={() => { onChange(o.id); setOpen(false); }} style={{
+                padding: "0 10px", height: 32, display: "flex", alignItems: "center", borderRadius: 8, cursor: "pointer", fontSize: 13,
+                fontWeight: o.id === value ? 600 : 400, background: o.id === value ? "rgba(0,0,0,.05)" : "transparent", whiteSpace: "nowrap",
+              }}>{o.label}</div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
+}
+const pillBtn = {
+  display: "inline-flex", alignItems: "center", gap: 6, height: 32, border: 0, borderRadius: 999, padding: "0 12px",
+  fontSize: 13, fontWeight: 500, fontFamily: "inherit", background: "rgba(0,0,0,.05)", color: C.ink, cursor: "pointer", whiteSpace: "nowrap",
+};
+const menuBox = {
+  position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 20, background: "#fff", borderRadius: 14, padding: 6, minWidth: 200,
+  maxHeight: 320, overflowY: "auto",
+  boxShadow: "0 4px 42px rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.06)",
+};
+
+/* KPI deltas: latest COMPLETE month vs the month before. If the newest date in
+   range is not the last day of its month, that month is partial and skipped. */
+function kpiMonthDelta(rows) {
+  const m = {}; let maxD = null;
+  rows.forEach((r) => {
+    const d = parseDate(r.d); if (!d) return;
+    const k = d.getFullYear() * 12 + d.getMonth();
+    const o = m[k] || (m[k] = { orders: 0, units: 0, gross: 0 });
+    o.orders += 1; o.units += r.q; o.gross += r.p;
+    if (!maxD || d > maxD) maxD = d;
+  });
+  if (!maxD) return null;
+  let last = maxD.getFullYear() * 12 + maxD.getMonth();
+  const dim = new Date(maxD.getFullYear(), maxD.getMonth() + 1, 0).getDate();
+  if (maxD.getDate() < dim) last -= 1;
+  const a = m[last], b = m[last - 1];
+  if (!a || !b) return null;
+  const pct = (x, y) => (y ? ((x - y) / y) * 100 : null);
+  return {
+    label: `${MON[last % 12]} vs ${MON[(last - 1) % 12]}`,
+    orders: pct(a.orders, b.orders), units: pct(a.units, b.units), gross: pct(a.gross, b.gross),
+  };
 }
 
 /* ============================ Widget 6/8: Top tables ============================ */
@@ -1034,9 +1277,9 @@ function TopTable({ rows, groupKey, nameLabel, codeKey }) {
         <Pill active={topN === 20} onClick={() => setTopN(20)}>Top 20</Pill>
       </div>
       <div style={{ overflow: "auto", maxHeight: 360 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
-            <tr style={{ textAlign: "left", color: C.sub, borderBottom: `1px solid ${C.line}` }}>
+            <tr style={{ textAlign: "left", color: C.sub, fontWeight: 500, borderBottom: "1px solid rgba(0,0,0,.08)" }}>
               <th style={{ padding: "8px 6px", width: 28 }}>#</th>
               <th style={{ padding: "8px 6px" }}>{nameLabel}</th>
               {codeKey && <th style={{ padding: "8px 6px" }}>Material Code</th>}
@@ -1049,7 +1292,7 @@ function TopTable({ rows, groupKey, nameLabel, codeKey }) {
               <tr key={i} style={{ borderBottom: `1px solid ${C.soft}` }}>
                 <td style={{ padding: "8px 6px", color: C.sub }}>{i + 1}</td>
                 <td style={{ padding: "8px 6px", color: C.ink, fontWeight: 600, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</td>
-                {codeKey && <td style={{ padding: "8px 6px", color: C.sub, fontFamily: "monospace" }}>{d.code}</td>}
+                {codeKey && <td style={{ padding: "8px 6px", color: C.sub, fontVariantNumeric: "tabular-nums" }}>{d.code}</td>}
                 <td style={{ padding: "8px 6px", textAlign: "right", color: C.ink }}>{fmt(d.units)}</td>
                 <td style={{ padding: "8px 6px", textAlign: "right", color: C.ink }}>{fmtMoney(d.pay)}</td>
               </tr>
@@ -1067,8 +1310,8 @@ function TopTable({ rows, groupKey, nameLabel, codeKey }) {
 //   rows       : numerator population (the orders this chart counts)
 //   denomRows  : denominator population for the % on top of each bar (optional)
 //   metric     : which measure the % follows — "gross" uses gross ÷ gross, else count ÷ count
-function PeriodBar({ rows, denomRows, color, label, metric }) {
-  const [period, setPeriod] = useState("WoW");
+function PeriodBar({ rows, denomRows, color, label, metric, defaultPeriod = "WoW" }) {
+  const [period, setPeriod] = useState(defaultPeriod);
   const [view, setView] = useState("amount"); // amount (bar) | percent (line)
   const periods = ["DoD", "WoW", "MoM", "QoQ"];
   const keyOf = (d, p) => {
@@ -1089,7 +1332,8 @@ function PeriodBar({ rows, denomRows, color, label, metric }) {
     }).sort((a, b) => a.name.localeCompare(b.name));
   }, [rows, denomRows, period, useGross]);
   const total = bars.reduce((s, b) => s + b.value, 0);
-  const showPct = period !== "DoD" && denomRows;
+  const narrow = useNarrow();
+  const showPct = period !== "DoD" && denomRows && bars.length <= (narrow ? 8 : 16);
   const canToggleView = !!denomRows; // % view only makes sense when there's a denominator
 
   const pctLabel = (props) => {
@@ -1166,9 +1410,9 @@ function ProductUnitsTable({ rows, emptyText = "No unprocessed-payment orders in
         <Pill active={topN === 20} onClick={() => setTopN(20)}>Top 20</Pill>
       </div>
       <div style={{ overflow: "auto", maxHeight: 300 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
-            <tr style={{ textAlign: "left", color: C.sub, borderBottom: `1px solid ${C.line}` }}>
+            <tr style={{ textAlign: "left", color: C.sub, fontWeight: 500, borderBottom: "1px solid rgba(0,0,0,.08)" }}>
               <th style={{ padding: "8px 6px", width: 28 }}>#</th>
               <th style={{ padding: "8px 6px" }}>Product Name</th>
               <th style={{ padding: "8px 6px" }}>Material Code</th>
@@ -1180,7 +1424,7 @@ function ProductUnitsTable({ rows, emptyText = "No unprocessed-payment orders in
               <tr key={i} style={{ borderBottom: `1px solid ${C.soft}` }}>
                 <td style={{ padding: "8px 6px", color: C.sub }}>{i + 1}</td>
                 <td title={d.name} style={{ padding: "8px 6px", color: C.ink, fontWeight: 600, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</td>
-                <td style={{ padding: "8px 6px", color: C.sub, fontFamily: "monospace" }}>{d.code}</td>
+                <td style={{ padding: "8px 6px", color: C.sub, fontVariantNumeric: "tabular-nums" }}>{d.code}</td>
                 <td style={{ padding: "8px 6px", textAlign: "right", color: C.ink }}>{fmt(d.units)}</td>
               </tr>
             ))}
@@ -1271,7 +1515,7 @@ function MostPopularRC({ rows }) {
     <div>
       <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", marginBottom: 10 }}>
         <div style={{ background: C.soft, borderRadius: 10, padding: "8px 12px" }}>
-          <div style={{ fontSize: 10, color: C.sub, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".04em" }}>Most popular RC overall</div>
+          <div style={{ fontSize: 11, color: C.sub, fontWeight: 500 }}>Most popular RC overall</div>
           {overall
             ? <div style={{ fontSize: 18, fontWeight: 800, color: C.ink }}>RC {overall.rc} <span style={{ fontSize: 12, fontWeight: 600, color: C.sub }}>· {overall.pct.toFixed(1)}% of {fmt(overall.total)}</span></div>
             : <div style={{ fontSize: 13, color: C.sub }}>No data</div>}
@@ -1286,9 +1530,9 @@ function MostPopularRC({ rows }) {
       </div>
       <div style={{ fontSize: 11, color: C.sub, marginBottom: 6 }}>Click a brand row to see its full RC proportion ↓</div>
       <div style={{ overflow: "auto", maxHeight: 280 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
-            <tr style={{ textAlign: "left", color: C.sub, borderBottom: `1px solid ${C.line}` }}>
+            <tr style={{ textAlign: "left", color: C.sub, fontWeight: 500, borderBottom: "1px solid rgba(0,0,0,.08)" }}>
               <th style={{ padding: "8px 6px" }}>Brand</th>
               <th style={{ padding: "8px 6px" }}>Most popular RC</th>
               <th style={{ padding: "8px 6px", textAlign: "right" }}>Share</th>
@@ -1398,9 +1642,9 @@ function W7Heatmap({ rows, coords }) {
         </div>
       </div>
       <div style={{ overflow: "auto", maxHeight: 460 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
-            <tr style={{ textAlign: "left", color: C.sub, borderBottom: `1px solid ${C.line}` }}>
+            <tr style={{ textAlign: "left", color: C.sub, fontWeight: 500, borderBottom: "1px solid rgba(0,0,0,.08)" }}>
               <th style={{ padding: "8px 6px", width: 28 }}>#</th>
               <th style={{ padding: "8px 6px" }}>Province</th>
               <th style={{ padding: "8px 6px", textAlign: "right" }}>Orders</th>
@@ -1455,7 +1699,7 @@ function W9Fulfillment({ rows }) {
   }, [rows]);
   return (
     <div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
+      <div className="grid-ff" style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 12 }}>
         {FF_DEFS.map((d) => {
           const list = grouped[d.key];
           const top3 = [...list].sort((a, b) => b.dur - a.dur).slice(0, 3);
@@ -1463,18 +1707,18 @@ function W9Fulfillment({ rows }) {
             <div key={d.key}
               onClick={() => d.clickable && list.length && setOpen({ ...d, list })}
               style={{
-                border: `1px solid ${C.line}`, borderRadius: 12, padding: 14, position: "relative",
+                border: 0, background: "rgba(0,0,0,.025)", borderRadius: 14, padding: 14, position: "relative",
                 cursor: d.clickable && list.length ? "pointer" : "default",
-                borderTop: `3px solid ${d.color}`,
+                boxShadow: `inset 0 3px 0 ${d.color}`,
               }}>
               <div style={{ fontSize: 12, color: C.sub, fontWeight: 600 }}>{d.key}</div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: C.ink, lineHeight: 1.2 }}>{fmt(list.length)}</div>
+              <div style={{ fontSize: 26, fontWeight: 600, color: C.ink, lineHeight: 1.2, fontVariantNumeric: "tabular-nums" }}>{fmt(list.length)}</div>
               {d.clickable && top3.length > 0 && (
                 <div style={{ marginTop: 8, borderTop: `1px dashed ${C.line}`, paddingTop: 6 }}>
-                  <div style={{ fontSize: 9.5, color: C.sub, marginBottom: 3, textTransform: "uppercase", letterSpacing: ".04em" }}>Longest pending</div>
+                  <div style={{ fontSize: 11, color: C.sub, marginBottom: 3 }}>Longest pending</div>
                   {top3.map((o, i) => (
                     <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: C.ink, padding: "1px 0" }}>
-                      <span style={{ fontFamily: "monospace" }}>{o.oid}</span>
+                      <span style={{ fontVariantNumeric: "tabular-nums" }}>{o.oid}</span>
                       <span style={{ color: d.color, fontWeight: 700 }}>{o.dur}d</span>
                     </div>
                   ))}
@@ -1504,7 +1748,7 @@ function W9Fulfillment({ rows }) {
             </div>
             <p style={{ fontSize: 11, color: C.sub, margin: "2px 0 12px" }}>Duration = today (08/06/2026) − order create date</p>
             <div style={{ overflow: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ textAlign: "left", color: C.sub, borderBottom: `1px solid ${C.line}`, position: "sticky", top: 0, background: "#fff" }}>
                     <th style={{ padding: "8px 6px" }}>Order Number</th>
@@ -1515,7 +1759,7 @@ function W9Fulfillment({ rows }) {
                 <tbody>
                   {[...open.list].sort((a, b) => b.dur - a.dur).map((o, i) => (
                     <tr key={i} style={{ borderBottom: `1px solid ${C.soft}` }}>
-                      <td style={{ padding: "7px 6px", fontFamily: "monospace", color: C.ink }}>{o.oid}</td>
+                      <td style={{ padding: "7px 6px", fontVariantNumeric: "tabular-nums", color: C.ink }}>{o.oid}</td>
                       <td style={{ padding: "7px 6px", color: C.sub }}>{o.ot}</td>
                       <td style={{ padding: "7px 6px", textAlign: "right", color: open.color, fontWeight: 600 }}>{o.dur} days</td>
                     </tr>
@@ -1686,6 +1930,91 @@ function W_DayToCustomerTrend({ rows }) {
   );
 }
 
+
+/* ============================ Day to customer — one card ============================
+   Average + bucket split on top, the existing trend chart underneath. */
+function W_DayToCustomerCard({ rows }) {
+  const total = rows.length;
+  const counts = {}; TDC_BUCKETS.forEach((b) => (counts[b.key] = 0));
+  let sum = 0;
+  rows.forEach((r) => { counts[r.b]++; sum += r.v; });
+  const avg = total ? sum / total : null;
+  const col = avgDayColor(avg);
+  if (total === 0)
+    return <div style={{ padding: 30, textAlign: "center", color: C.sub, fontSize: 13 }}>No delivered orders with day-to-customer data in range</div>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 12, color: C.sub }}>{fmt(total)} delivered orders with delivery data</div>
+        <div style={{ textAlign: "right" }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8, justifyContent: "flex-end" }}>
+            <span style={{ fontSize: 32, lineHeight: "36px", fontWeight: 600, fontVariantNumeric: "tabular-nums", color: C.ink }}>{avg.toFixed(2)}</span>
+            <span style={{ fontSize: 13, color: C.sub }}>days avg</span>
+          </div>
+          <span style={{ display: "inline-block", marginTop: 4, fontSize: 12, fontWeight: 500, color: col, background: col + "1a", padding: "2px 8px", borderRadius: 999 }}>{avgDayTone(avg)}</span>
+        </div>
+      </div>
+      <div role="img" aria-label={TDC_BUCKETS.map((b) => `${b.label} ${counts[b.key]}`).join(", ")} style={{ display: "flex", height: 24, borderRadius: 8, overflow: "hidden", gap: 2 }}>
+        {TDC_BUCKETS.map((b) => counts[b.key] > 0 && <div key={b.key} title={`${b.label}: ${fmt(counts[b.key])}`} style={{ width: `${(counts[b.key] / total) * 100}%`, background: b.color }} />)}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 12 }}>
+        {TDC_BUCKETS.map((b) => (
+          <div key={b.key}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: C.sub }}><span style={{ width: 8, height: 8, borderRadius: 2, background: b.color }} />{b.label}</div>
+            <div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{fmt(counts[b.key])} <span style={{ fontSize: 12, fontWeight: 400, color: C.sub }}>{((counts[b.key] / total) * 100).toFixed(1)}%</span></div>
+          </div>
+        ))}
+      </div>
+      <div style={{ borderTop: "1px solid rgba(0,0,0,.06)", paddingTop: 16 }}>
+        <W_DayToCustomerTrend rows={rows} />
+      </div>
+    </div>
+  );
+}
+
+/* ============================ Top selling location — list (default) or map ============================ */
+function W_TopLocation({ rows, coords, view }) {
+  const data = useMemo(() => {
+    const m = {};
+    rows.forEach((r) => { const p = r.prov; if (!p) return; m[p] = (m[p] || 0) + 1; });
+    return Object.entries(m).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  }, [rows]);
+  const noProv = rows.length - data.reduce((s, d) => s + d.value, 0);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {view === "list" ? <BarList data={data} limit={10} color="#0072CE" empty="No province data in range" /> : <W7Heatmap rows={rows} coords={coords} />}
+      {noProv > 0 && <div style={{ fontSize: 12, color: C.sub }}>{fmt(noProv)} orders have no province (pickup / no delivery).</div>}
+    </div>
+  );
+}
+
+/* ============================ Exception card body — trend or by-product ============================ */
+function W_Exception({ rows, denomRows, color, label, metric, emptyText }) {
+  const [view, setView] = useState("trend");
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <span style={{ fontSize: 28, lineHeight: "34px", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{fmt(rows.length)}</span>
+          <span style={{ fontSize: 12, color: C.sub }}>{denomRows && denomRows.length ? `${((rows.length / denomRows.length) * 100).toFixed(1)}% of ${fmt(denomRows.length)}` : ""}</span>
+        </div>
+        <Seg value={view} onChange={setView} options={[{ id: "trend", label: "Trend" }, { id: "product", label: "By product" }]} />
+      </div>
+      {view === "trend"
+        ? <PeriodBar rows={rows} denomRows={denomRows} color={color} label={label} metric={metric} defaultPeriod="MoM" />
+        : <ProductUnitsTable rows={rows} emptyText={emptyText} />}
+    </div>
+  );
+}
+
+function SectionTitle({ children }) {
+  return <h2 style={{ margin: "16px 0 12px", fontSize: 16, lineHeight: "22px", fontWeight: 600, color: C.ink }}>{children}</h2>;
+}
+function Badge({ tone, children }) {
+  const t = tone === "risk" ? { c: "#B91C1C", b: "rgba(220,38,38,.08)" } : { c: "#B45309", b: "rgba(245,158,11,.12)" };
+  return <span style={{ fontSize: 12, fontWeight: 500, color: t.c, background: t.b, borderRadius: 999, padding: "2px 8px" }}>{children}</span>;
+}
+
 /* Zone toggle chips shared by the delivery-speed row */
 function ZoneToggle({ zoneSet, setZoneSet }) {
   const toggle = (z) => {
@@ -1694,14 +2023,14 @@ function ZoneToggle({ zoneSet, setZoneSet }) {
     setZoneSet(next);
   };
   return (
-    <div style={{ display: "flex", gap: 6 }}>
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
       {["BKK+Greater Zone", "Upcountry zone"].map((z) => {
         const on = zoneSet.has(z);
         return (
           <button key={z} onClick={() => toggle(z)} style={{
-            display: "flex", alignItems: "center", gap: 6, border: `1px solid ${on ? ZONE_COLORS[z] : C.line}`,
-            background: on ? ZONE_COLORS[z] : "#fff", color: on ? "#fff" : C.sub, borderRadius: 999,
-            padding: "5px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
+            display: "flex", alignItems: "center", gap: 6, border: 0, height: 28, fontFamily: "inherit",
+            background: on ? ZONE_COLORS[z] : "rgba(0,0,0,.05)", color: on ? "#fff" : C.sub, borderRadius: 999,
+            padding: "0 12px", fontSize: 12, fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap",
           }}>
             <span style={{ width: 8, height: 8, borderRadius: 999, background: on ? "#fff" : ZONE_COLORS[z] }} />{z}
           </button>
@@ -1752,6 +2081,7 @@ function Dashboard() {
   }, [tab]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [locView, setLocView] = useState("list");
   const [tdcZones, setTdcZones] = useState(new Set(["BKK+Greater Zone", "Upcountry zone"]));
 
   // Data source: auto-fetched from the private Apps Script proxy on load
@@ -2014,6 +2344,14 @@ function Dashboard() {
   const kpiOrders = filtered.length;
   const kpiUnits = filtered.reduce((s, r) => s + r.q, 0);
   const kpiGross = filtered.reduce((s, r) => s + r.p, 0);
+  const kpiDelta = useMemo(() => kpiMonthDelta(filtered), [filtered]);
+  const priceInput = { width: 96, height: 32, border: 0, borderRadius: 999, padding: "0 12px", fontSize: 13, fontFamily: "inherit", background: "#fff", boxShadow: "0 0 0 1px rgba(0,0,0,.08)", outline: "none" };
+  function resetFilters() {
+    setDataset("success"); setResult("all"); setDelivery(isSimTabId(tab) ? "all" : "normal"); setGbrand("all"); setProductQ("");
+    setPriceMode("any"); setPriceA(""); setPriceB(""); setOp("all"); setSimType("all"); setPgroup("all");
+    setFrom(span.min ? dayKey(span.min) : ""); setTo(span.max ? dayKey(span.max) : "");
+  }
+  const dateStyle = { border: 0, outline: "none", background: "transparent", fontSize: 13, fontFamily: "inherit", color: C.ink, height: 30 };
 
   // Delivery-speed population: built on the dashboard's main filtered set, then
   // restricted to rows that have a real day-to-customer bucket + selected zone.
@@ -2065,28 +2403,43 @@ function Dashboard() {
   }, [rows]);
 
   return (
-    <div style={{ background: "#F4F6F9", minHeight: "100vh", fontFamily: "'Inter','IBM Plex Sans Thai',system-ui,-apple-system,sans-serif", color: C.ink, padding: "20px clamp(12px,3vw,28px)" }}>
+    <div style={{ background: "#F9F9F9", minHeight: "100vh", fontFamily: "'Inter','IBM Plex Sans Thai',system-ui,-apple-system,sans-serif", color: C.ink, padding: "20px clamp(12px,3vw,28px)" }}>
       <GradientDefs />
-      <div style={{ maxWidth: 1280, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1360, margin: "0 auto" }}>
 
         {/* ===== Frozen top section: header, upload, controls, tabs ===== */}
-        <div style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(244,246,249,0.92)", backdropFilter: "saturate(1.4) blur(10px)", WebkitBackdropFilter: "saturate(1.4) blur(10px)", paddingTop: 4, marginLeft: "calc(-1 * clamp(12px,3vw,28px))", marginRight: "calc(-1 * clamp(12px,3vw,28px))", paddingLeft: "clamp(12px,3vw,28px)", paddingRight: "clamp(12px,3vw,28px)", boxShadow: "0 8px 16px -12px rgba(16,24,40,0.18)" }}>
+        <div className="vc-sticky" style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(249,249,249,0.92)", backdropFilter: "saturate(1.4) blur(10px)", WebkitBackdropFilter: "saturate(1.4) blur(10px)", paddingTop: 4, marginLeft: "calc(-1 * clamp(12px,3vw,28px))", marginRight: "calc(-1 * clamp(12px,3vw,28px))", paddingLeft: "clamp(12px,3vw,28px)", paddingRight: "clamp(12px,3vw,28px)", boxShadow: "0 8px 16px -12px rgba(16,24,40,0.18)" }}>
 
-        {/* Header — title always stays visible; collapse toggle sits beside it */}
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 16, marginBottom: topOpen ? 16 : 8, paddingTop: 4 }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: C.sub, fontWeight: 600 }}>VC · Ecommerce</div>
-            <h1 style={{ margin: "2px 0 0", fontSize: "clamp(19px, 5.5vw, 26px)", fontWeight: 800, letterSpacing: "-0.02em" }}>VC - Ecommerce Sales & Fulfillment Dashboard</h1>
-            <div style={{ width: 64, height: 3, borderRadius: 3, background: BRAND_GRAD, marginTop: 8 }} />
-            {updated && <div style={{ fontSize: 12, color: C.sub, marginTop: 4 }}>Updated: <span style={{ color: C.ink, fontWeight: 600 }}>{updated}</span></div>}
+        {/* Header — title, data source, date range, operator, upload */}
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: topOpen ? 12 : 8, paddingTop: 4 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+            <div style={{ fontSize: 12, color: C.sub }}>VC · Ecommerce</div>
+            <h1 style={{ margin: 0, fontSize: 22, lineHeight: "28px", fontWeight: 600, letterSpacing: "-0.01em" }}>Order Dashboard</h1>
+            <div style={{ fontSize: 12, color: C.sub }}>
+              {updated && <>Updated <span style={{ color: C.ink, fontVariantNumeric: "tabular-nums" }}>{updated}</span> · </>}
+              {source.kind === "upload" ? source.name : source.kind === "sheet" ? "Google Sheet (live)" : loading ? "Loading live data…" : "Built-in sample data"} · {fmt(source.count)} orders
+            </div>
           </div>
-          <button onClick={() => setTopOpen((o) => !o)} style={{
-            display: "flex", alignItems: "center", gap: 6, border: `1px solid ${C.line}`, background: "#fff",
-            color: C.sub, borderRadius: 999, padding: "5px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", flex: "none",
-          }}>
-            <span style={{ fontSize: 10 }}>{topOpen ? "▲" : "▼"}</span>
-            {topOpen ? "Hide filters" : "Show filters"}
-          </button>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 32, padding: "0 6px 0 12px", borderRadius: 999, background: "#fff", boxShadow: "0 0 0 1px rgba(0,0,0,.08)" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.sub} strokeWidth="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+              <input type="date" aria-label="From date" value={from} max={todayISO} onChange={(e) => setFrom(e.target.value)} style={dateStyle} />
+              <span style={{ color: C.sub, fontSize: 12 }}>–</span>
+              <input type="date" aria-label="To date" value={to} max={todayISO} onChange={(e) => setTo(e.target.value)} style={dateStyle} />
+            </div>
+            <Seg value={op} onChange={setOp} options={[{ id: "all", label: "All" }, { id: "TRUE", label: "True", color: C.true }, { id: "DTAC", label: "dtac", color: C.dtac }]} />
+            <button onClick={downloadTemplate} style={pillBtn}>File template</button>
+            <label style={{ ...pillBtn, background: "#17181C", color: "#fff" }}>
+              {loading ? "Reading…" : "Upload CSV / Excel"}
+              <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm" style={{ display: "none" }}
+                disabled={loading}
+                onChange={(e) => { handleFile(e.target.files[0]); e.target.value = ""; }} />
+            </label>
+            {source.kind === "upload" && <button onClick={resetToDefault} style={pillBtn}>Reset to sample</button>}
+            <button onClick={() => setTopOpen((o) => !o)} style={{ ...pillBtn, background: "transparent", color: C.sub }}>
+              <span style={{ fontSize: 9 }}>{topOpen ? "▲" : "▼"}</span>{topOpen ? "Hide filters" : "Show filters"}
+            </button>
+          </div>
         </div>
 
         {/* Collapsed-state summary — 2 lines covering the currently active filters */}
@@ -2099,56 +2452,6 @@ function Dashboard() {
 
         {topOpen && (
         <>
-        {/* Filters top-right: date range + operator */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input type="date" value={from} max={todayISO} onChange={(e) => setFrom(e.target.value)} style={selStyle} />
-            <span style={{ color: C.sub, fontSize: 12 }}>→</span>
-            <input type="date" value={to} max={todayISO} onChange={(e) => setTo(e.target.value)} style={selStyle} />
-          </div>
-          <div style={{ display: "flex", gap: 6 }}>
-            <Pill active={op === "all"} onClick={() => setOp("all")}>All operators</Pill>
-            <button onClick={() => setOp("TRUE")} style={{ border: `1px solid ${op === "TRUE" ? C.true : C.line}`, background: op === "TRUE" ? C.true : "#fff", color: op === "TRUE" ? "#fff" : C.true, borderRadius: 999, padding: "5px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>True</button>
-            <button onClick={() => setOp("DTAC")} style={{ border: `1px solid ${op === "DTAC" ? C.dtac : C.line}`, background: op === "DTAC" ? C.dtac : "#fff", color: op === "DTAC" ? "#fff" : C.dtac, borderRadius: 999, padding: "5px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>dtac</button>
-          </div>
-        </div>
-
-        {/* Upload / data-source bar */}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, background: "#fff", border: `1px dashed #CBD2DC`, borderRadius: 14, padding: "12px 14px", marginBottom: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-            <span style={{ fontSize: 20 }}>📄</span>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 360 }}>
-                {source.kind === "upload" ? source.name : source.kind === "sheet" ? "📡 Google Sheet (live)" : loading ? "Loading live data…" : "Using built-in sample data"}
-              </div>
-              <div style={{ fontSize: 11, color: C.sub }}>
-                {fmt(source.count)} orders loaded{source.kind === "default" ? " · upload your own report to replace it" : source.kind === "sheet" ? " · auto-updates from the sheet on each load" : ""}
-              </div>
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button onClick={downloadTemplate} style={{
-              border: `1px solid ${C.line}`, background: "#fff", color: C.ink, borderRadius: 999,
-              padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
-            }}>
-              File template
-            </button>
-            <label style={{
-              border: `1px solid ${C.ink}`, background: C.ink, color: "#fff", borderRadius: 999,
-              padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
-            }}>
-              {loading ? "Reading…" : "Upload CSV / Excel"}
-              <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm" style={{ display: "none" }}
-                disabled={loading}
-                onChange={(e) => { handleFile(e.target.files[0]); e.target.value = ""; }} />
-            </label>
-            {source.kind === "upload" && (
-              <button onClick={resetToDefault} style={{ border: `1px solid ${C.line}`, background: "#fff", color: C.sub, borderRadius: 999, padding: "8px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                Reset to sample
-              </button>
-            )}
-          </div>
-        </div>
         {loadErr && (
           <div style={{ background: "#FEF2F2", border: `1px solid #FECACA`, color: C.red, borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 13 }}>
             <strong>Couldn't load that file.</strong> {loadErr}
@@ -2156,27 +2459,16 @@ function Dashboard() {
         )}
 
         {/* Control bar */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 14, padding: "10px 14px", marginBottom: 16, boxShadow: "0 1px 2px rgba(16,24,40,.04)" }}>
-          <ControlGroup label="Measure">
-            {Object.entries(METRICS).map(([k, v]) => <Pill key={k} active={metric === k} onClick={() => setMetric(k)}>{v.label}</Pill>)}
-          </ControlGroup>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
+          <Seg value={metric} onChange={setMetric} options={Object.entries(METRICS).map(([k, v]) => ({ id: k, label: v.label }))} />
           <Divider />
-          <ControlGroup label="Dataset">
-            <Pill active={dataset === "success"} onClick={() => setDataset("success")}>Successful payment</Pill>
-            <Pill active={dataset === "total"} onClick={() => setDataset("total")}>Total transactions</Pill>
-          </ControlGroup>
-          <Divider />
-          <ControlGroup label="Order Result">
-            <Pill active={result === "all"} onClick={() => setResult("all")}>All orders</Pill>
-            <Pill active={result === "successful"} onClick={() => setResult("successful")}>Successful orders only</Pill>
-          </ControlGroup>
-          <Divider />
-          <ControlGroup label="Brand">
+          <PillSelect label="Dataset" value={dataset} onChange={setDataset} options={[{ id: "success", label: "Successful payment" }, { id: "total", label: "Total transactions" }]} />
+          <PillSelect label="Result" value={result} onChange={setResult} options={[{ id: "all", label: "All orders" }, { id: "successful", label: "Successful orders only" }]} />
+          <PillSelect label="Delivery" value={delivery} onChange={setDelivery} options={[{ id: "normal", label: "Normal delivery" }, { id: "pickup", label: "Pickup / no delivery" }, { id: "all", label: "All" }]} />
+          <div>
             <div style={{ position: "relative" }}>
-              <button onClick={() => setBrandMenuOpen((o) => !o)} style={{
-                display: "flex", alignItems: "center", gap: 6, border: `1px solid ${C.line}`, borderRadius: 8,
-                padding: "5px 10px", fontSize: 12, color: C.ink, background: "#fff", cursor: "pointer",
-              }}>
+              <button onClick={() => setBrandMenuOpen((o) => !o)} style={pillBtn}>
+                <span style={{ color: C.sub }}>Brand</span>
                 {gbrand !== "all" && <BrandBadge name={gbrand} size={16} />}
                 <span>{gbrand === "all" ? "All brands" : ((brandList.find((b) => b.key === gbrand) || {}).label || gbrand)}</span>
                 <span style={{ fontSize: 9, color: C.sub }}>▾</span>
@@ -2185,9 +2477,7 @@ function Dashboard() {
                 <>
                   <div onClick={() => setBrandMenuOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 19 }} />
                   <div style={{
-                    position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 20, background: "#fff",
-                    border: `1px solid ${C.line}`, borderRadius: 10, boxShadow: "0 6px 20px rgba(0,0,0,0.10)",
-                    padding: 6, minWidth: 210, maxHeight: 320, overflowY: "auto",
+                    ...menuBox, minWidth: 220,
                   }}>
                     <div onClick={() => { setGbrand("all"); setBrandMenuOpen(false); }} style={{
                       padding: "6px 8px", borderRadius: 6, cursor: "pointer", fontSize: 12,
@@ -2208,14 +2498,15 @@ function Dashboard() {
                 </>
               )}
             </div>
-          </ControlGroup>
-          <Divider />
-          <ControlGroup label="Product">
-            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+          </div>
+          <div>
+            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 6, height: 32, padding: "0 12px", borderRadius: 999, background: "#fff", boxShadow: "0 0 0 1px rgba(0,0,0,.08)" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.sub} strokeWidth="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input
+                aria-label="Search product name or matcode"
                 value={productQ} onChange={(e) => setProductQ(e.target.value)}
-                placeholder="Search product name or matcode…"
-                style={{ ...selStyle, minWidth: 180, paddingRight: productQ ? 26 : 8 }}
+                placeholder="Search product or matcode"
+                style={{ border: 0, outline: "none", background: "transparent", fontSize: 13, fontFamily: "inherit", color: C.ink, height: 30, width: 170, paddingRight: productQ ? 22 : 0 }}
               />
               {productQ && (
                 <button onClick={() => setProductQ("")} title="Clear" style={{
@@ -2224,24 +2515,18 @@ function Dashboard() {
                 }}>×</button>
               )}
             </div>
-          </ControlGroup>
-          <Divider />
-          <ControlGroup label="Price">
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <select value={priceMode} onChange={(e) => setPriceMode(e.target.value)} style={{ ...selStyle, cursor: "pointer", fontWeight: priceRange ? 700 : 400 }}>
-                <option value="any">Any price</option>
-                <option value="gt">More than</option>
-                <option value="lt">Less than</option>
-                <option value="between">Between</option>
-              </select>
+              <PillSelect label="Price" value={priceMode} onChange={setPriceMode} options={[{ id: "any", label: "Any" }, { id: "gt", label: "More than" }, { id: "lt", label: "Less than" }, { id: "between", label: "Between" }]} />
               {(priceMode === "gt" || priceMode === "between") && (
                 <input type="text" inputMode="decimal" value={priceA} onChange={(e) => setPriceA(e.target.value)}
-                  placeholder={priceMode === "between" ? "Min ฿" : "฿"} style={{ ...selStyle, width: 90 }} />
+                  placeholder={priceMode === "between" ? "Min ฿" : "฿"} aria-label="Minimum price" style={priceInput} />
               )}
               {priceMode === "between" && <span style={{ color: C.sub, fontSize: 12 }}>and</span>}
               {(priceMode === "lt" || priceMode === "between") && (
                 <input type="text" inputMode="decimal" value={priceB} onChange={(e) => setPriceB(e.target.value)}
-                  placeholder={priceMode === "between" ? "Max ฿" : "฿"} style={{ ...selStyle, width: 90 }} />
+                  placeholder={priceMode === "between" ? "Max ฿" : "฿"} aria-label="Maximum price" style={priceInput} />
               )}
               {priceMode !== "any" && (
                 <button onClick={() => { setPriceMode("any"); setPriceA(""); setPriceB(""); }} title="Clear price filter" style={{
@@ -2249,27 +2534,18 @@ function Dashboard() {
                 }}>×</button>
               )}
             </div>
-          </ControlGroup>
-          <Divider />
-          <ControlGroup label="Delivery">
-            <Pill active={delivery === "normal"} onClick={() => setDelivery("normal")}>Normal delivery</Pill>
-            <Pill active={delivery === "pickup"} onClick={() => setDelivery("pickup")}>Pickup / no delivery</Pill>
-            <Pill active={delivery === "all"} onClick={() => setDelivery("all")}>All</Pill>
-          </ControlGroup>
+          </div>
+          <button type="button" onClick={resetFilters} style={{ border: 0, background: "none", color: "rgba(0,83,227,.85)", fontSize: 13, fontWeight: 500, fontFamily: "inherit", cursor: "pointer", height: 32, padding: "0 6px" }}>Reset</button>
         </div>
-
         {/* Tabs */}
-        <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.line}`, flexWrap: "wrap", paddingBottom: 0 }}>
+        <nav aria-label="Product category" style={{ display: "flex", gap: 4, flexWrap: "wrap", paddingBottom: 12 }}>
           {TABS.map((t) => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{
-              border: "none", background: "none", padding: "10px 16px", fontSize: 14, fontWeight: 600,
-              color: tab === t.id ? C.ink : C.sub, cursor: "pointer", position: "relative",
-              borderBottom: "2px solid transparent", marginBottom: -1,
-              ...(tab === t.id ? { borderImage: `${BRAND_GRAD} 1` } : {}), transition: "color .15s",
+            <button key={t.id} onClick={() => setTab(t.id)} aria-pressed={tab === t.id} style={{
+              height: 36, border: 0, borderRadius: 999, padding: "0 14px", fontSize: 14, fontWeight: 500, fontFamily: "inherit", cursor: "pointer",
+              background: tab === t.id ? "#17181C" : "transparent", color: tab === t.id ? "#fff" : C.sub, transition: "background .15s, color .15s",
             }}>{t.label}</button>
           ))}
-        </div>
-
+        </nav>
         {/* Tab sub-filters — SIM type (Postpaid & Prepaid) + prepaid group (Prepaid only) */}
         {isSimTabId(tab) && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", padding: "10px 2px 2px" }}>
@@ -2294,16 +2570,19 @@ function Dashboard() {
         {/* ===== end frozen section ===== */}
 
         {/* KPI strip */}
-        <div className="grid-kpi" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 16, marginTop: 16 }}>
-          <Kpi label="Orders" value={fmt(kpiOrders)} active={metric === "orders"} sub={`Avg ${fmtMoney(kpiOrders ? kpiGross / kpiOrders : 0)} / order`} />
-          <Kpi label="Units Sold" value={fmt(kpiUnits)} active={metric === "units"} sub={`Avg ${fmtMoney(kpiUnits ? kpiGross / kpiUnits : 0)} / item`} />
-          <Kpi label="Gross Selling" value={fmtMoney(kpiGross)} active={metric === "gross"} />
+        <div className="grid-kpi" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 16, marginBottom: 16, marginTop: 16 }}>
+          <Kpi label="Orders" value={fmt(kpiOrders)} active={metric === "orders"} delta={kpiDelta && kpiDelta.orders} deltaLabel={kpiDelta && kpiDelta.label} sub={`avg ${fmtMoney(kpiOrders ? kpiGross / kpiOrders : 0)} / order`} />
+          <Kpi label="Units sold" value={fmt(kpiUnits)} active={metric === "units"} delta={kpiDelta && kpiDelta.units} deltaLabel={kpiDelta && kpiDelta.label} sub={`avg ${fmtMoney(kpiUnits ? kpiGross / kpiUnits : 0)} / item`} />
+          <Kpi label="Gross selling" value={fmtMoney(kpiGross)} active={metric === "gross"} delta={kpiDelta && kpiDelta.gross} deltaLabel={kpiDelta && kpiDelta.label} />
         </div>
 
-        {/* Row 1 */}
-        <div style={{ marginBottom: 16 }}>
-          <Card title={`Order Total · ${METRICS[metric].label} by operator`}>
-            <W1OrderTotal rows={filtered} metric={metric} />
+        {/* Row 1 — trend (stack by operator / order type / category) + operator split */}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 16, marginBottom: 16 }}>
+          <Card title={`${METRICS[metric].label} by period`} style={{ flex: "999 1 640px" }}>
+            <W5Trend rows={filtered} metric={metric} />
+          </Card>
+          <Card title="Operator split" style={{ flex: "1 1 280px", maxWidth: 380 }} className="vc-opsplit">
+            <W_OperatorSplit rows={filtered} metric={metric} />
           </Card>
         </div>
 
@@ -2320,59 +2599,44 @@ function Dashboard() {
             )}
           </div>
         )}
-
-        {/* Row 2 */}
-        <div className="grid-autocards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 16, marginBottom: 16 }}>
-          <Card title="Order Type">{(() => { const d = countBy(filtered, "ot"); return <Donut data={d} colors={orderTypeColors(d.map(x => x.name))} />; })()}</Card>
-          <Card title="Order Status">{(() => { const d = countBy(filtered, "os"); return <Donut data={d} colors={statusColors(d.map(x => x.name))} />; })()}</Card>
-          <Card title="Order Workflow Status">{(() => { const d = countBy(filtered, "ows"); return <Donut data={d} colors={statusColors(d.map(x => x.name))} />; })()}</Card>
+        {/* Row 2 — fulfillment (3 boxes per row) · status & workflow */}
+        <div className="grid-2col-mixed" style={{ display: "grid", gridTemplateColumns: "minmax(0,1.35fr) minmax(0,1fr)", gap: 16, marginBottom: 16, alignItems: "stretch" }}>
+          <Card title="Order fulfillment status"><W9Fulfillment rows={filtered} /></Card>
+          <Card title="Order status"><W_StatusCard rows={filtered} /></Card>
         </div>
 
-        {/* Row 3 */}
-        <div style={{ marginBottom: 16 }}>
-          <Card title="Order Fulfillment Status"><W9Fulfillment rows={filtered} /></Card>
-        </div>
 
-        {/* Row 4 */}
-        <div style={{ marginBottom: 16 }}>
-          <Card title={`Performance · ${METRICS[metric].label}`}><W5Performance rows={filtered} metric={metric} /></Card>
-        </div>
-
-        {/* Row 4b — Delivery speed: avg days to customer (donut) + trend (stacked bar) */}
-        <div className="grid-2col-mixed" style={{ display: "grid", gridTemplateColumns: "minmax(300px,1fr) minmax(420px,1.5fr)", gap: 16, marginBottom: 16, alignItems: "start" }}>
-          <Card title="Average Day to Customer"
-            right={<ZoneToggle zoneSet={tdcZones} setZoneSet={setTdcZones} />}>
-            <W_AvgDayToCustomer rows={tdcRows} />
+        {/* Row 4 — Day to customer (one card) · Top selling location */}
+        <div className="grid-2col-mixed" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 16, marginBottom: 16, alignItems: "stretch" }}>
+          <Card title="Day to customer" right={<ZoneToggle zoneSet={tdcZones} setZoneSet={setTdcZones} />}>
+            <W_DayToCustomerCard rows={tdcRows} />
           </Card>
-          <Card title="Day to Customer over Time">
-            <W_DayToCustomerTrend rows={tdcRows} />
+          <Card title="Top selling location" right={<Seg value={locView} onChange={setLocView} options={[{ id: "list", label: "List" }, { id: "map", label: "Map" }]} />}><W_TopLocation rows={filtered} coords={COORDS} view={locView} /></Card>
+        </div>
+
+        {/* Row 5 — Top SKU · Top pick-up */}
+        <div className="grid-2col-mixed" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 16, marginBottom: 16, alignItems: "start" }}>
+          <Card title="Top selling SKU"><TopTable rows={filtered} groupKey="pn" nameLabel="Product Name" codeKey="mc" /></Card>
+          <Card title="Top pick-up at shop"><TopTable rows={pickupRows} groupKey="shop" nameLabel="Delivery Shop Name" /></Card>
+        </div>
+
+        {/* Exceptions */}
+        <SectionTitle>Exceptions</SectionTitle>
+        <div className="grid-3col-mixed" style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 16, marginBottom: 16, alignItems: "start" }}>
+          <Card title="Payment not processed" right={<Badge tone="watch">Watch</Badge>}>
+            <W_Exception rows={notProcessedRows} denomRows={baseRows} color={C.orange} label="orders not processed" metric={metric} emptyText="No unprocessed-payment orders in range" />
           </Card>
+          <Card title="Cancelled after payment" right={<Badge tone="risk">Risk</Badge>}>
+            <W_Exception rows={paidCancelledRows} denomRows={paidRows} color={C.red} label="cancelled after payment" metric={metric} emptyText="No cancelled-after-payment orders in range" />
+          </Card>
+          <Card title="Cancelled reason"><W_CancelReasonList rows={paidCancelledRows} /></Card>
         </div>
 
-        {/* Row 5 — SKU (left) · Location (middle) · Pickup (right) */}
-        <div className="grid-3col-mixed" style={{ display: "grid", gridTemplateColumns: "minmax(280px,1fr) minmax(380px,1.6fr) minmax(280px,1fr)", gap: 16, marginBottom: 16, alignItems: "start" }}>
-          <Card title="Top Selling SKU"><TopTable rows={filtered} groupKey="pn" nameLabel="Product Name" codeKey="mc" /></Card>
-          <Card title="Top Selling Location"><W7Heatmap rows={filtered} coords={COORDS} /></Card>
-          <Card title="Top Pick-up at Shop"><TopTable rows={pickupRows} groupKey="shop" nameLabel="Delivery Shop Name" /></Card>
-        </div>
-
-        {/* Row 6 — Payment not process (bar) + by product (table) */}
-        <div className="grid-autocards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(360px,1fr))", gap: 16, marginBottom: 16, alignItems: "start" }}>
-          <Card title="Payment Not Process"><PeriodBar rows={notProcessedRows} denomRows={baseRows} color={C.orange} label="orders not processed" metric={metric} /></Card>
-          <Card title="Payment Not Process by Product"><ProductUnitsTable rows={notProcessedRows} /></Card>
-        </div>
-
-        {/* Row 7 — Cancelled after payment (bar) + cancelled reason (donut) + cancelled-after-payment SKU (table) */}
-        <div className="grid-3col-mixed" style={{ display: "grid", gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.1fr)", gap: 16, marginBottom: 16, alignItems: "start" }}>
-          <Card title="Cancelled Order after Payment"><PeriodBar rows={paidCancelledRows} denomRows={paidRows} color={C.red} label="cancelled after payment" metric={metric} /></Card>
-          <Card title="Cancelled Reason"><CancelReasonDonut rows={paidCancelledRows} /></Card>
-          <Card title="Cancelled after Payment by Product"><ProductUnitsTable rows={paidCancelledRows} emptyText="No cancelled-after-payment orders in range" /></Card>
-        </div>
-
-        {/* Row 8 — Most popular RC (table) + Upsize package (donut) */}
-        <div className="grid-autocards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(360px,1fr))", gap: 16, marginBottom: 16, alignItems: "start" }}>
-          <Card title="Most Popular RC"><MostPopularRC rows={baseRows} /></Card>
-          <Card title="Upsize Package"><UpsizePackage rows={baseRows} /></Card>
+        {/* Device & package */}
+        <SectionTitle>Device &amp; package</SectionTitle>
+        <div className="grid-2col-mixed" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 16, marginBottom: 16, alignItems: "start" }}>
+          <Card title="Most popular RC"><MostPopularRC rows={baseRows} /></Card>
+          <Card title="Upsize package"><UpsizePackage rows={baseRows} /></Card>
         </div>
 
         <div style={{ textAlign: "center", color: C.sub, fontSize: 11, padding: "8px 0 24px" }}>
@@ -2389,23 +2653,34 @@ function Dashboard() {
 function ControlGroup({ label, children }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <span style={{ fontSize: 11, color: C.sub, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em" }}>{label}</span>
-      <div style={{ display: "flex", gap: 6 }}>{children}</div>
+      <span style={{ fontSize: 12, color: C.sub }}>{label}</span>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{children}</div>
     </div>
   );
 }
-function Divider() { return <div style={{ width: 1, height: 24, background: C.line }} />; }
-function Kpi({ label, value, active, sub }) {
+function Divider() { return <div style={{ width: 1, height: 20, background: "rgba(0,0,0,.08)" }} />; }
+function Kpi({ label, value, active, sub, delta, deltaLabel }) {
+  const has = delta !== null && delta !== undefined && isFinite(delta);
+  const up = has && delta >= 0;
   return (
-    <div style={{
-      border: `${active ? 2 : 1.5}px solid transparent`, borderRadius: 16, padding: "16px 20px",
-      background: `linear-gradient(${active ? "135deg, #FFF5F5, #F2F8FF" : "#fff, #fff"}) padding-box, ${BRAND_GRAD} border-box`,
-      boxShadow: active ? "0 14px 30px -18px rgba(0,114,206,.45)" : "0 1px 2px rgba(16,24,40,.04), 0 12px 28px -18px rgba(16,24,40,.22)",
-      transition: "box-shadow .2s, background .2s",
+    <div className="vc-kpi" style={{
+      border: "1.5px solid transparent", borderRadius: 20, padding: 20,
+      background: `linear-gradient(${active ? "135deg, #FFF7F7, #F4F9FF" : "#fff, #fff"}) padding-box, ${BRAND_GRAD} border-box`,
+      boxShadow: active ? "0 14px 30px -18px rgba(0,114,206,.45)" : "0 8px 32px -4px rgba(0,0,0,.06), 0 1px 3px rgba(0,0,0,.04)",
+      transition: "box-shadow .2s, background .2s", display: "flex", flexDirection: "column", gap: 6,
     }}>
-      <div style={{ fontSize: 12, color: C.sub, fontWeight: 600 }}>{label}</div>
-      <div style={{ fontSize: 28, fontWeight: 800, marginTop: 4, letterSpacing: "-0.025em", fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div style={{ fontSize: 11, color: C.sub, marginTop: 3 }}>{sub}</div>}
+      <div style={{ fontSize: 13, color: C.sub }}>{label}</div>
+      <div className="vc-kpi-val" style={{ fontSize: 32, lineHeight: "40px", fontWeight: 600, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 12, color: C.sub }}>
+        {has && (
+          <span style={{ background: up ? "rgba(22,163,74,.1)" : "rgba(220,38,38,.08)", color: up ? "#15803D" : "#B91C1C", borderRadius: 999, padding: "2px 8px", fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
+            {up ? "↑" : "↓"} {Math.abs(delta).toFixed(1)}%
+          </span>
+        )}
+        {has && <span>{deltaLabel}</span>}
+        {has && sub && <span aria-hidden="true">·</span>}
+        {sub && <span>{sub}</span>}
+      </div>
     </div>
   );
 }
